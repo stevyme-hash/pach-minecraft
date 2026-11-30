@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#8fc9ed">
+    <title>pach-minecraft</title>
+  </head>
+  <body>
+    <div id="game"></div>
+    <div id="hud" aria-live="polite">
+      <div id="crosshair" aria-hidden="true"></div>
+      <div id="readout"><span id="fps">0 FPS</span><span id="selected-name">Grass</span></div>
+      <div id="hotbar" aria-label="Hotbar"></div>
+      <div id="hint">WASD move · Space jump · Shift sprint · Left click break · Right click place · Esc menu</div>
+    </div>
+    <main id="menu">
+      <section class="panel">
+        <p class="eyebrow">A small block-building world</p>
+        <h1>pach-minecraft</h1>
+        <p class="intro">Explore a procedurally generated world. Your changes are saved in this browser.</p>
+        <label class="field-label" for="seed-input">World seed</label>
+        <input id="seed-input" type="text" maxlength="48" autocomplete="off" value="pocket-world">
+        <div class="button-row">
+          <button id="play-button" class="primary">Click to play</button>
+          <button id="new-world-button">New world</button>
+        </div>
+        <div class="button-row">
+          <button id="save-button">Save world</button>
+          <button id="settings-button">Settings</button>
+        </div>
+        <p id="menu-status" class="status"></p>
+        <div id="settings" class="settings hidden">
+          <h2>Settings</h2>
+          <label>Render distance <span id="distance-value">4 chunks</span>
+            <input id="distance-input" type="range" min="2" max="7" value="4">
+          </label>
+          <label>Resolution scale <span id="scale-value">100%</span>
+            <input id="scale-input" type="range" min="50" max="100" step="10" value="100">
+          </label>
+          <label>Time of day
+            <select id="time-mode-input">
+              <option value="cycle">Day/night cycle</option>
+              <option value="day">Permanent day</option>
+              <option value="night">Permanent night</option>
+            </select>
+          </label>
+          <label class="check-row"><input id="shadows-input" type="checkbox"> Soft shadows (slower)</label>
+          <label class="check-row"><input id="shaders-input" type="checkbox" checked> Water and sky shaders</label>
+          <button id="close-settings-button">Done</button>
+        </div>
+        <p class="controls-note">Mouse to look · 1–9 or wheel to select a block</p>
+      </section>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
