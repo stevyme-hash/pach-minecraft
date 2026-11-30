@@ -13,6 +13,19 @@
       <div id="readout"><span id="fps">0 FPS</span><span id="selected-name">Grass</span></div>
       <div id="hotbar" aria-label="Hotbar"></div>
       <div id="hint">WASD move · Space jump · Shift sprint · Left click break · Right click place · Esc menu</div>
+      <div id="touch-controls" class="touch-controls hidden" aria-label="Touch controls">
+        <div id="look-pad" class="look-pad" aria-label="Drag to look"><span>Drag to look</span></div>
+        <div id="move-pad" class="move-pad" aria-label="Movement joystick">
+          <div id="move-stick" class="move-stick"></div>
+        </div>
+        <div class="touch-actions">
+          <button id="touch-break" type="button">Break</button>
+          <button id="touch-place" type="button">Place</button>
+          <button id="touch-sprint" type="button">Run</button>
+          <button id="touch-jump" type="button">Jump</button>
+        </div>
+        <button id="touch-menu" class="touch-menu" type="button">Menu</button>
+      </div>
     </div>
     <main id="menu">
       <section class="panel">
@@ -49,7 +62,7 @@
           <label class="check-row"><input id="shaders-input" type="checkbox" checked> Water and sky shaders</label>
           <button id="close-settings-button">Done</button>
         </div>
-        <p class="controls-note">Mouse to look · 1–9 or wheel to select a block</p>
+        <p class="controls-note">Mouse and keyboard or on-screen touch controls · Tap the hotbar to select a block</p>
       </section>
     </main>
     <script type="module" src="./src/main.js"></script>

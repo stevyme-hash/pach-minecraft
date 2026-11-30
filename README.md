@@ -25,6 +25,7 @@ Use the production build locally with `npm run build` and `npm run preview`.
 - **Left click:** break; **right click:** place
 - **1–9** or **mouse wheel:** select a hotbar block
 - **Esc:** pause/open the menu
+- **Touch devices:** use the left joystick to move, drag the right side to look, and tap the on-screen buttons to jump, sprint, break, place, or open the menu. Tap a hotbar slot to select a block.
 
 The start menu accepts a world seed. Changes are automatically saved to browser storage; **Save world** also saves immediately. Saves are local to the browser and are not shared across devices.
 

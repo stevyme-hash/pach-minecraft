@@ -20,6 +20,8 @@ export class GameUI {
     this.fps = document.querySelector("#fps");
     this.selectedName = document.querySelector("#selected-name");
     this.hotbar = document.querySelector("#hotbar");
+    this.touchControls = document.querySelector("#touch-controls");
+    this.isTouchDevice = navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches;
     this.onStart = () => {};
     this.onNewWorld = () => {};
     this.onSave = () => {};
@@ -59,6 +61,7 @@ export class GameUI {
       slot.className = "slot";
       slot.innerHTML = `<span class="slot-number">${index + 1}</span><span class="swatch swatch-${id}"></span>`;
       slot.title = BLOCK_NAMES[id];
+      slot.addEventListener("click", () => this.select(index));
       this.hotbar.append(slot);
     });
     this.select(0);
@@ -77,6 +80,7 @@ export class GameUI {
   setPaused(paused) {
     this.paused = paused;
     this.menu.classList.toggle("hidden", !paused);
+    this.touchControls.classList.toggle("hidden", paused || !this.isTouchDevice);
     if (paused) this.playButton.textContent = this.hasPlayed ? "Resume" : "Click to play";
     else this.hasPlayed = true;
     if (!paused) this.settings.classList.add("hidden");

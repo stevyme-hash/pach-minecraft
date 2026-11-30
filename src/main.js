@@ -49,6 +49,7 @@ renderer.toneMappingExposure = 1.05;
 gameRoot.append(renderer.domElement);
 renderer.domElement.tabIndex = 0;
 renderer.domElement.setAttribute("aria-label", "Game view. Click to capture the mouse.");
+renderer.domElement.style.touchAction = "none";
 renderer.domElement.addEventListener("contextmenu", (event) => event.preventDefault());
 
 const ambient = new THREE.HemisphereLight(0xd2eaff, 0x554b38, 1.2);
@@ -120,10 +121,13 @@ async function startWorld(seedText) {
   world = new World(scene, atlas, activeSeed, settings, (message) => ui.setStatus(message));
   player.dispose();
   player = new Player(camera, world, spawnFor(activeSeed));
-  player.enabled = document.pointerLockElement === renderer.domElement || pointerLockUnavailable;
+  player.enabled = ui.isTouchDevice || document.pointerLockElement === renderer.domElement || pointerLockUnavailable;
   player.mouseLookFallback = pointerLockUnavailable;
+  ui.setPaused(!player.enabled);
   selectedTarget = null;
-  ui.setStatus(pointerLockUnavailable
+  ui.setStatus(ui.isTouchDevice
+    ? "Touch controls: move with the pad and drag the right side to look."
+    : pointerLockUnavailable
     ? "Pointer lock unavailable; move the mouse to look. Press Esc to pause."
     : `Seed: ${activeSeed}`);
 }
@@ -150,6 +154,12 @@ ui.onSettings = (nextSettings) => {
 };
 
 function requestMouseLock() {
+  if (ui.isTouchDevice) {
+    player.enabled = true;
+    ui.setPaused(false);
+    ui.setStatus("Touch controls: move with the pad and drag the right side to look.");
+    return;
+  }
   try {
     renderer.domElement.focus({ preventScroll: true });
     const request = renderer.domElement.requestPointerLock();
@@ -186,13 +196,13 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
-document.addEventListener("mousedown", (event) => {
+function performBlockAction(button) {
   if (!player.enabled || !selectedTarget) return;
-  if (event.button === 0) {
+  if (button === 0) {
     if (world.getBlock(...selectedTarget.position) !== BLOCK.BEDROCK) {
       world.setBlock(...selectedTarget.position, BLOCK.AIR);
     }
-  } else if (event.button === 2) {
+  } else if (button === 2) {
     const position = selectedTarget.previous;
     if (!position) return;
     const px = player.position.x;
@@ -203,6 +213,12 @@ document.addEventListener("mousedown", (event) => {
       pz + 0.3 > position[2] && pz - 0.3 < position[2] + 1;
     if (!overlapsPlayer) world.setBlock(...position, ui.selectedBlock());
   }
+}
+
+document.addEventListener("mousedown", (event) => {
+  if (event.target.closest("#hotbar, #touch-controls") ||
+    (event.sourceCapabilities && event.sourceCapabilities.firesTouchEvents)) return;
+  performBlockAction(event.button);
 });
 
 window.addEventListener("wheel", (event) => {
@@ -211,6 +227,104 @@ window.addEventListener("wheel", (event) => {
     ui.select((ui.selectedSlot + (event.deltaY > 0 ? 1 : HOTBAR_BLOCKS.length - 1)) % HOTBAR_BLOCKS.length);
   }
 }, { passive: false });
+
+if (ui.isTouchDevice) {
+  const movePad = document.querySelector("#move-pad");
+  const moveStick = document.querySelector("#move-stick");
+  const lookPad = document.querySelector("#look-pad");
+  let movePointer = null;
+  let lookPointer = null;
+  let lastLook = null;
+
+  const updateMove = (event) => {
+    const bounds = movePad.getBoundingClientRect();
+    const maxDistance = bounds.width * 0.34;
+    const dx = event.clientX - (bounds.left + bounds.width / 2);
+    const dy = event.clientY - (bounds.top + bounds.height / 2);
+    const distance = Math.hypot(dx, dy);
+    const scale = distance > maxDistance ? maxDistance / distance : 1;
+    const limitedX = dx * scale;
+    const limitedY = dy * scale;
+    moveStick.style.transform = `translate(calc(-50% + ${limitedX}px), calc(-50% + ${limitedY}px))`;
+    player.touchMove.side = limitedX / maxDistance;
+    player.touchMove.forward = -limitedY / maxDistance;
+  };
+  const resetMove = (event) => {
+    if (event.pointerId !== movePointer) return;
+    movePointer = null;
+    player.touchMove.side = 0;
+    player.touchMove.forward = 0;
+    moveStick.style.transform = "translate(-50%, -50%)";
+  };
+
+  movePad.addEventListener("pointerdown", (event) => {
+    if (!player.enabled || movePointer !== null) return;
+    event.preventDefault();
+    movePointer = event.pointerId;
+    movePad.setPointerCapture(movePointer);
+    updateMove(event);
+  });
+  movePad.addEventListener("pointermove", (event) => {
+    if (event.pointerId === movePointer) updateMove(event);
+  });
+  movePad.addEventListener("pointerup", resetMove);
+  movePad.addEventListener("pointercancel", resetMove);
+  movePad.addEventListener("lostpointercapture", resetMove);
+
+  lookPad.addEventListener("pointerdown", (event) => {
+    if (!player.enabled || lookPointer !== null) return;
+    event.preventDefault();
+    lookPointer = event.pointerId;
+    lastLook = { x: event.clientX, y: event.clientY };
+    lookPad.setPointerCapture(lookPointer);
+  });
+  lookPad.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== lookPointer || !lastLook) return;
+    player.rotate(event.clientX - lastLook.x, event.clientY - lastLook.y, 0.004);
+    lastLook = { x: event.clientX, y: event.clientY };
+  });
+  const resetLook = (event) => {
+    if (event.pointerId !== lookPointer) return;
+    lookPointer = null;
+    lastLook = null;
+  };
+  lookPad.addEventListener("pointerup", resetLook);
+  lookPad.addEventListener("pointercancel", resetLook);
+  lookPad.addEventListener("lostpointercapture", resetLook);
+
+  const bindTap = (selector, action) => {
+    document.querySelector(selector).addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      if (player.enabled) action();
+    });
+  };
+  const bindHold = (selector, start, stop) => {
+    const button = document.querySelector(selector);
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      if (!player.enabled) return;
+      button.setPointerCapture(event.pointerId);
+      start();
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      button.addEventListener(type, stop);
+    }
+  };
+  bindTap("#touch-break", () => performBlockAction(0));
+  bindTap("#touch-place", () => performBlockAction(2));
+  bindHold("#touch-jump", () => { player.touchJump = true; }, () => { player.touchJump = false; });
+  bindHold("#touch-sprint", () => { player.touchSprint = true; }, () => { player.touchSprint = false; });
+  bindTap("#touch-menu", () => {
+    player.enabled = false;
+    player.resetTouchInput();
+    movePointer = null;
+    lookPointer = null;
+    lastLook = null;
+    moveStick.style.transform = "translate(-50%, -50%)";
+    ui.setPaused(true);
+    ui.setStatus("Paused");
+  });
+}
 
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;

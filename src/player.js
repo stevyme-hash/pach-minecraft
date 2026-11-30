@@ -11,6 +11,9 @@ export class Player {
     this.position = startPosition.clone();
     this.velocity = new THREE.Vector3();
     this.keys = new Set();
+    this.touchMove = { forward: 0, side: 0 };
+    this.touchJump = false;
+    this.touchSprint = false;
     this.yaw = 0;
     this.pitch = 0;
     this.grounded = false;
@@ -25,10 +28,7 @@ export class Player {
     this.onKeyUp = (event) => this.keys.delete(event.code);
     this.onMouseMove = (event) => {
       if (!this.enabled || (!this.mouseLookFallback && !document.pointerLockElement)) return;
-      this.yaw -= event.movementX * 0.0022;
-      this.pitch -= event.movementY * 0.0022;
-      this.pitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, this.pitch));
-      this.camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
+      this.rotate(event.movementX, event.movementY);
     };
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
@@ -36,21 +36,35 @@ export class Player {
     this.syncCamera();
   }
 
+  rotate(deltaX, deltaY, sensitivity = 0.0022) {
+    this.yaw -= deltaX * sensitivity;
+    this.pitch -= deltaY * sensitivity;
+    this.pitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, this.pitch));
+    this.camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
+  }
+
+  resetTouchInput() {
+    this.touchMove.forward = 0;
+    this.touchMove.side = 0;
+    this.touchJump = false;
+    this.touchSprint = false;
+  }
+
   update(delta) {
     const dt = Math.min(delta, 0.05);
-    const forwardInput = Number(this.keys.has("KeyW")) - Number(this.keys.has("KeyS"));
-    const sideInput = Number(this.keys.has("KeyD")) - Number(this.keys.has("KeyA"));
+    const forwardInput = Number(this.keys.has("KeyW")) - Number(this.keys.has("KeyS")) + this.touchMove.forward;
+    const sideInput = Number(this.keys.has("KeyD")) - Number(this.keys.has("KeyA")) + this.touchMove.side;
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const side = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const movement = forward.multiplyScalar(forwardInput).add(side.multiplyScalar(sideInput));
     if (movement.lengthSq() > 0) movement.normalize();
-    const speed = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") ? 8.5 : 5.2;
+    const speed = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || this.touchSprint ? 8.5 : 5.2;
     this.position.x += movement.x * speed * dt;
     if (this.collides()) this.position.x -= movement.x * speed * dt;
     this.position.z += movement.z * speed * dt;
     if (this.collides()) this.position.z -= movement.z * speed * dt;
 
-    if (this.keys.has("Space") && this.grounded) {
+    if ((this.keys.has("Space") || this.touchJump) && this.grounded) {
       this.velocity.y = 8.2;
       this.grounded = false;
     }
